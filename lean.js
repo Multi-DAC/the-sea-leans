@@ -1,6 +1,7 @@
 // The Day the Sea Leaned In, to lean with. The pictures are the book's own, cut into layers; the sea is worked out here.
 import { Eyes } from './eyes.js';
 import { Sound } from './sound.js';
+if (location.protocol === 'http:' && !/^(localhost|127\.)/.test(location.hostname)) location.replace('https:' + location.href.slice(5));      // a camera only opens on a safe address
 const W = 1100, H = 640, Y = ft => 560 - 26 * ft, FT = y => (560 - y) / 26;
 const $ = id => document.getElementById(id), body = document.body, cv = $('c'), cx = cv.getContext('2d');
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t);
