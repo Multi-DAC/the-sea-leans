@@ -7,7 +7,10 @@ const $ = id => document.getElementById(id), body = document.body, cv = $('c'), 
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t);
 const art = {}, NAMES = 'cover heron_bg heron_mid town town_mid pier_bg pier_mid river room_off room_on brother babylegs babytop caught end boat_red boat_red_see boat_blue boat_blue_see boat_gold boat_gold_see seal seal_swim crab ruler tag1 tag2 tag3'.split(' ');
 let RIVER = [];
-const load = Promise.all([...NAMES.map(n => new Promise((ok, no) => { const i = new Image(); i.onload = ok; i.onerror = () => no(new Error('no picture ' + n)); i.src = `art/${n}.webp`; art[n] = i; })), fetch('art/river.json').then(r => r.json()).then(j => RIVER = j)]);
+const pause = ms => new Promise(ok => setTimeout(ok, ms));
+async function again(what, tries = 6) { for (let i = 0; ; i++) try { return await what(i); } catch (e) { if (i >= tries - 1) throw e; await pause(300 * 2 ** i); } }      // the web drops things now and then: ask again
+const picture = n => again(i => new Promise((ok, no) => { const im = new Image(); im.onload = () => { art[n] = im; ok(); }; im.onerror = () => no(new Error('no picture ' + n)); im.src = `art/${n}.webp${i ? '?' + i : ''}`; }));
+const load = Promise.all([...NAMES.map(picture), again(i => fetch('art/river.json' + (i ? '?' + i : '')).then(r => { if (!r.ok) throw new Error('no river'); return r.json(); })).then(j => RIVER = j)]);
 
 // ---------------------------------------------------------------- the sea
 const N = 111, DX = 10;
@@ -129,7 +132,7 @@ const CALM = { id: 'calm', my: [92, 40], mr: 32, base: 462, bulge: 110, width: 2
 const sound = new Sound(); let page = COVER, no = -1, finished = 0, rest = 0, prev = null, turn = 1, lastSay = '';
 const words = (s, d) => { const k = s + '|' + d; if (k === lastSay) return; lastSay = k; $('say').textContent = s || ''; $('do').textContent = d || ''; };
 function show(p) {
-  if (art.cover.complete && turn >= 1) { prev = prev || Object.assign(document.createElement('canvas'), { width: cv.width, height: cv.height }); prev.width = cv.width; prev.height = cv.height; prev.getContext('2d').drawImage(cv, 0, 0); turn = 0; }
+  if (art.cover && turn >= 1) { prev = prev || Object.assign(document.createElement('canvas'), { width: cv.width, height: cv.height }); prev.width = cv.width; prev.height = cv.height; prev.getContext('2d').drawImage(cv, 0, 0); turn = 0; }
   page = p; hold = 0; finished = 0; amp = 1; page.lock = null; sea.still(); page.start && page.start(); body.dataset.at = p.id; body.dataset.next = PAGES.includes(p) && p.id !== 'end' ? '1' : '0'; words(...line(p)); }
 const ask = p => mode === 'camera' ? p.do : p.do2 || p.do, line = p => p === CALM ? [mode === 'camera' ? p.say : p.do2, ''] : [p.say, ask(p)];
 function go(i) { no = i; show(PAGES[i]); if (PAGES[i].id === 'end') { stopEyes(); sound.bell(3); } }
@@ -158,7 +161,7 @@ let lock = null; const awake = async () => { try { lock = await navigator.wakeLo
 function stopEyes() { if (eyes) { eyes.stop(); eyes = null; } moons.forEach(m => { m.face = null; m.seen = 0; }); }
 async function byEyes(then) {
   if (byEyes.busy) return; byEyes.busy = true; const b = $('cam'), t = b.innerHTML; b.textContent = 'Opening the camera…'; const e = new Eyes($('v'));
-  try { await e.start(s => b.textContent = s); eyes = e; mode = 'camera'; moons.forEach(m => m.pull = 0); lost = 0; awake(); then(); }
+  try { await e.start(s => b.textContent = s); if (document.hidden) { e.stop(); return; } eyes = e; mode = 'camera'; moons.forEach(m => m.pull = 0); lost = 0; awake(); then(); }
   catch (err) { e.stop(); console.warn('camera:', err && err.name, err && err.message); byHand(); then(); $('do').textContent = ''; lastSay = ''; const why = err && err.name === 'NotAllowedError' ? 'The camera said no, and that’s fine.' : err && err.name === 'NotFoundError' ? 'There’s no camera here, and that’s fine.' : 'The camera wouldn’t open here. It may work if you open this page in Safari or Chrome.'; toast(why + ' Slide the moon with your finger instead.'); }
   finally { byEyes.busy = false; b.innerHTML = t; } }
 function toast(s) { let d = $('toast'); if (!d) { d = document.createElement('p'); d.id = 'toast'; d.className = 'toast'; d.setAttribute('role', 'status'); body.append(d); } d.textContent = s; d.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => d.hidden = true, 7000); }

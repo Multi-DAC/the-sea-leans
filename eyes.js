@@ -7,8 +7,10 @@ export class Eyes {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error('no camera here'), { name: 'NoCamera' });
     this.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } });
     this.video.srcObject = this.stream; await this.video.play(); tell('Learning to see you…');
-    const { FaceDetector, FilesetResolver } = await import('./eyes/vision_bundle.mjs');
-    this.finder = await FaceDetector.createFromOptions(await FilesetResolver.forVisionTasks(new URL('eyes', location.href).href), { baseOptions: { modelAssetPath: 'eyes/face.tflite', delegate: 'CPU' }, runningMode: 'IMAGE', minDetectionConfidence: .5 });
+    for (let i = 0; !this.finder; i++) try {      // if the web drops a piece of it, ask again
+      const { FaceDetector, FilesetResolver } = await import('./eyes/vision_bundle.mjs' + (i ? '?' + i : ''));
+      this.finder = await FaceDetector.createFromOptions(await FilesetResolver.forVisionTasks(new URL('eyes', location.href).href), { baseOptions: { modelAssetPath: 'eyes/face.tflite', delegate: 'CPU' }, runningMode: 'IMAGE', minDetectionConfidence: .5 });
+    } catch (e) { if (i >= 3) throw e; await new Promise(ok => setTimeout(ok, 500 * 2 ** i)); }
     this.on = true; this.look(); }
   // the faces inside one square of the picture, in the picture's own measure
   within(cx, cy, side) {
